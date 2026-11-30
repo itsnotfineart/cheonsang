@@ -1,0 +1,244 @@
+{
+ "mount": "altaz",
+ "pivot": [
+  8,
+  16.0,
+  8
+ ],
+ "eye": [
+  7.7,
+  0,
+  10.25
+ ],
+ "eyeDir": [
+  1,
+  0,
+  0
+ ],
+ "parts": [
+  {
+   "g": "base",
+   "tex": "minecraft:block/oak_planks",
+   "from": [
+    0.5,
+    0.0,
+    0.5
+   ],
+   "to": [
+    15.5,
+    1.5,
+    15.5
+   ]
+  },
+  {
+   "g": "yaw",
+   "tex": "minecraft:block/oak_planks",
+   "from": [
+    -7.0,
+    -14.15,
+    -5.5
+   ],
+   "to": [
+    -5.6,
+    1.2,
+    5.5
+   ]
+  },
+  {
+   "g": "yaw",
+   "tex": "minecraft:block/oak_planks",
+   "from": [
+    5.6,
+    -14.15,
+    -5.5
+   ],
+   "to": [
+    7.0,
+    1.2,
+    5.5
+   ]
+  },
+  {
+   "g": "yaw",
+   "tex": "minecraft:block/oak_planks",
+   "from": [
+    -5.6,
+    -14.45,
+    4.8
+   ],
+   "to": [
+    5.6,
+    -5.6,
+    5.5
+   ]
+  },
+  {
+   "g": "yaw",
+   "tex": "minecraft:block/spruce_planks",
+   "from": [
+    -6.95,
+    -14.45,
+    -5.45
+   ],
+   "to": [
+    6.95,
+    -13.85,
+    5.45
+   ]
+  },
+  {
+   "g": "tube",
+   "tex": "minecraft:block/white_concrete",
+   "from": [
+    -5.0,
+    -5.0,
+    -10.0
+   ],
+   "to": [
+    5.0,
+    5.0,
+    14.0
+   ]
+  },
+  {
+   "g": "tube",
+   "tex": "minecraft:block/gray_concrete",
+   "from": [
+    -5.3,
+    -5.3,
+    12.0
+   ],
+   "to": [
+    5.3,
+    5.3,
+    14.1
+   ]
+  },
+  {
+   "g": "tube",
+   "tex": "minecraft:block/black_concrete",
+   "from": [
+    -4.4,
+    -4.4,
+    14.12
+   ],
+   "to": [
+    4.4,
+    4.4,
+    14.16
+   ]
+  },
+  {
+   "g": "tube",
+   "tex": "minecraft:block/oak_planks",
+   "from": [
+    -5.35,
+    -5.35,
+    -10.1
+   ],
+   "to": [
+    5.35,
+    5.35,
+    -7.0
+   ]
+  },
+  {
+   "g": "tube",
+   "tex": "minecraft:block/spruce_planks",
+   "from": [
+    -5.6,
+    -2.2,
+    -2.2
+   ],
+   "to": [
+    -4.9,
+    2.2,
+    2.2
+   ]
+  },
+  {
+   "g": "tube",
+   "tex": "minecraft:block/spruce_planks",
+   "from": [
+    4.9,
+    -2.2,
+    -2.2
+   ],
+   "to": [
+    5.6,
+    2.2,
+    2.2
+   ]
+  },
+  {
+   "g": "tube",
+   "tex": "minecraft:block/black_concrete",
+   "from": [
+    4.9,
+    -0.75,
+    9.5
+   ],
+   "to": [
+    6.5,
+    0.75,
+    11.0
+   ]
+  },
+  {
+   "g": "tube",
+   "tex": "minecraft:block/gray_concrete",
+   "from": [
+    6.5,
+    -0.5,
+    9.7
+   ],
+   "to": [
+    7.7,
+    0.5,
+    10.8
+   ]
+  },
+  {
+   "g": "tube",
+   "tex": "minecraft:block/black_concrete",
+   "from": [
+    1.6,
+    5.55,
+    4.5
+   ],
+   "to": [
+    2.8,
+    6.75,
+    9.0
+   ]
+  },
+  {
+   "g": "tube",
+   "tex": "minecraft:block/gray_concrete",
+   "from": [
+    1.98,
+    4.95,
+    5.4
+   ],
+   "to": [
+    2.42,
+    5.6,
+    5.9
+   ]
+  },
+  {
+   "g": "tube",
+   "tex": "minecraft:block/gray_concrete",
+   "from": [
+    1.98,
+    4.95,
+    7.6
+   ],
+   "to": [
+    2.42,
+    5.6,
+    8.1
+   ]
+  }
+ ]
+}

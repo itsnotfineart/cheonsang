@@ -61,6 +61,12 @@ object Optics {
 
     fun reset() { if (apIdx != DEFAULT_APERTURE) { apIdx = DEFAULT_APERTURE; version++ } }
 
+    /** 2.1.0: 구경을 그 값으로 (설치 망원경·쌍안경). 목록에 없으면 가장 가까운 것 */
+    fun setAperture(mm: Int) {
+        val i = APERTURES.indices.minBy { kotlin.math.abs(APERTURES[it] - mm) }
+        if (i != apIdx) { apIdx = i; version++ }
+    }
+
     /** 구경 한 단계 (+1 = 크게). 바뀌었으면 true */
     fun stepAperture(d: Int): Boolean {
         val n = (apIdx + d).coerceIn(0, APERTURES.size - 1)
@@ -73,8 +79,23 @@ object Optics {
     fun gain(zoom: Double): Double {
         if (zoom <= 1.0) return 0.0
         val eff = min(apertureMm, zoom * EYE_PUPIL_MM)
-        return 5.0 * log10(eff / EYE_PUPIL_MM) + 0.43
+        // 2.1.0-dev9 쌍안경: +0.43 대신 −1.0 (10×50 → +3.3등, 맨눈 6.0 이면 9.3등). +0.43 은 고배율로 배경을 어둡게 할 때 기준 — 10배는 배경이 밝고 손떨림도 있음. 전: +4.7등 (10.7등)
+        if (TelescopeView.active && TelescopeView.mode == TelescopeView.Mode.BINOC) return 5.0 * log10(eff / EYE_PUPIL_MM) - BINOC_LOSS
+        return 5.0 * log10(eff / EYE_PUPIL_MM) + 0.43 + mountLoss()
     }
+
+    /**
+     * 2.1.0-dev12 설치 망원경 빛 손실 (등) = 2.5·log10(투과율 × (1 − 중앙 차폐 지름비²)).
+     * 굴절 80·127: 렌즈·천정미러 0.90 → −0.11 / 반사 200: 거울 2장 0.81 × 차폐 25% → −0.30 / 305 돕소니언: 0.81 × 차폐 20% → −0.27.
+     * 디버그 망원경(손)은 손실 없음 (기준용 이상 광학), 쌍안경은 BINOC_LOSS 에 포함
+     */
+    fun mountLoss(): Double {
+        if (!TelescopeView.active || TelescopeView.mode != TelescopeView.Mode.MOUNT) return 0.0
+        val mm = apertureMm
+        val (t, obs) = when { mm >= 300 -> 0.81 to 0.20; mm >= 200 -> 0.81 to 0.25; else -> 0.90 to 0.0 }
+        return 2.5 * log10(t * (1.0 - obs * obs))
+    }
+    const val BINOC_LOSS = 1.0
 
     /** 출사동 (mm) */
     fun exitPupil(zoom: Double) = if (zoom <= 1.0) EYE_PUPIL_MM else apertureMm / zoom

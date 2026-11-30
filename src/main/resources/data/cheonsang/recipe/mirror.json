@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:glass",
+    "minecraft:quartz_block",
+    "minecraft:iron_ingot"
+  ],
+  "result": {
+    "id": "cheonsang:mirror",
+    "count": 1
+  }
+}

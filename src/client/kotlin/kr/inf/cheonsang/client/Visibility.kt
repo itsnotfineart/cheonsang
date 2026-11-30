@@ -186,7 +186,7 @@ object Visibility {
     fun skyWash(dir: Vec3): Double = (DARK_NL / skyNl(dir)).pow(0.6).coerceIn(0.0, 1.0)
 
     // ── ⑤ 장비 ──
-    fun zoomNow(): Double = if (TelescopeView.active) TelescopeView.opticalZoom else 1.0
+    fun zoomNow(): Double = if (TelescopeView.optical) TelescopeView.opticalZoom else 1.0
     /** 점광원 이득 — 1.7.0: 구경 항 (Optics.gain) */
     fun gain(zoom: Double = zoomNow()): Double = Optics.gain(zoom)
     /** 면광원 밝기 비율 = (출사동 / 눈동자)², 최대 1 */
@@ -223,8 +223,11 @@ object Visibility {
     /** 겉보기 크기에 따른 면광원 문턱 표면 밝기 S_thr(a) = 26.5 − 2.5·log10(1 + (15′/a)²) (TBD) */
     fun surfaceThreshold(majorArcmin: Double, zoom: Double): Double {
         val a = majorArcmin * zoom.coerceAtLeast(1.0)
-        return 26.5 - 2.5 * log10(1.0 + (15.0 / a).pow(2))
+        // 2.1.0-dev9: 맨눈은 22.3 부터 (어두운 하늘 배경 약 21.7 보다 조금 어두운 곳까지) — 전 26.5 는 M31 원반 3° 전체·C20 이 또렷했음 (11-22 지율님)
+        return (if (zoom <= 1.0) NAKED_SB else 26.5) - 2.5 * log10(1.0 + (15.0 / a).pow(2))
     }
+    /** 2.1.0-dev9 맨눈 면광원 문턱 기준 (등/초각², TBD) */
+    const val NAKED_SB = 22.3
 
     /** 면광원 겉보기 표면 밝기 (등/초각²) — 색 빠짐 판단 */
     fun surfaceEff(surface: Double, zoom: Double) = surface - 2.5 * log10(pupilRatio(zoom))

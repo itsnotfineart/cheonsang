@@ -11,7 +11,8 @@ import net.minecraft.world.item.Item
 import net.minecraft.world.level.Level
 
 /**
- * 천체망원경 (망원경 + 석영, 조합법은 data/cheonsang/recipe/telescope.json).
+ * 2.1.0: 디버그 망원경 (구경 12종 자유 변경) — 조합법·크리에이티브 탭 없음, /give 로만. 아이템 id 는 그대로 (기존 월드의 손망원경이 이것이 됨).
+ * 전: 천체망원경 (망원경 + 석영).
  * 우클릭으로 켜고 끄기 — 보는 화면은 클라이언트에서 ([clientToggle]).
  */
 object Telescope {
@@ -29,14 +30,8 @@ object Telescope {
 
     val ITEM: Item = Registry.register(BuiltInRegistries.ITEM, KEY, TelescopeItem(Item.Properties().setId(KEY).stacksTo(1)))
 
-    /** 1.6.0: 크리에이티브 "도구 및 유틸리티" 탭 — 망원경(spyglass) 바로 뒤 */
-    private val TOOLS_TAB: ResourceKey<net.minecraft.world.item.CreativeModeTab> =
-        ResourceKey.create(Registries.CREATIVE_MODE_TAB, net.minecraft.resources.Identifier.withDefaultNamespace("tools_and_utilities"))
 
     fun register() {
-        ITEM // 클래스 로딩 시 등록
-        net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents.modifyOutputEvent(TOOLS_TAB).register { out ->
-            out.insertAfter(net.minecraft.world.item.Items.SPYGLASS, ITEM)
-        }
+        ITEM // 클래스 로딩 시 등록 (2.1.0: 크리에이티브 탭에 안 넣음)
     }
 }

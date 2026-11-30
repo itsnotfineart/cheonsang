@@ -1,5 +1,5 @@
 {
-  "item.cheonsang.telescope": "Telescope",
+  "item.cheonsang.telescope": "Debug Telescope",
   "key.cheonsang.filter": "Telescope display filter",
   "key.cheonsang.track": "Track object (hold + left click)",
   "key.cheonsang.aperture": "Objective aperture (hold + scroll)",
@@ -251,7 +251,7 @@
   "cheonsang.telescopeview.5": "{0}mm · focal length {1}mm · eyepiece {2} · ×{3}",
   "cheonsang.telescopeview.seeing": " · seeing {0}″",
   "cheonsang.telescopeview.6": "Telescope: scroll = eyepiece (magnification) · {0}+scroll = aperture · left click = select · ",
-  "cheonsang.telescopeview.7": "{0}+left click = track · {1} = display filter · right click = close",
+  "cheonsang.telescopeview.7": "{0}+left click = track · Ctrl+left-click = deselect · {1} = display filter · right click = close",
   "cheonsang.tonight.1": "No world",
   "cheonsang.tonight.2": " | time = {0} time",
   "cheonsang.tonight.3": "Tonight {0} | {1}",
@@ -510,5 +510,16 @@
   "cheonsang.menu.server_rate": "Time rate",
   "cheonsang.menu.server_realtime": "Real time",
   "cheonsang.menu.next": "Upcoming",
-  "cheonsang.menu.aperture": "Telescope aperture"
+  "cheonsang.menu.aperture": "Telescope aperture",
+  "item.cheonsang.binoculars": "Binoculars",
+  "item.cheonsang.small_objective": "Small Objective Lens",
+  "item.cheonsang.medium_objective": "Medium Objective Lens",
+  "item.cheonsang.mirror": "Primary Mirror",
+  "item.cheonsang.large_mirror": "Large Primary Mirror",
+  "block.cheonsang.scope_80": "80 mm Refractor",
+  "block.cheonsang.scope_127": "127 mm Refractor",
+  "block.cheonsang.scope_200": "200 mm Newtonian Reflector",
+  "block.cheonsang.scope_305": "305 mm Dobsonian",
+  "cheonsang.menu.flip": "Flip image",
+  "cheonsang.menu.flip_tip": "Placed telescopes: refractors mirrored, reflectors rotated 180° (as in real telescopes)"
 }

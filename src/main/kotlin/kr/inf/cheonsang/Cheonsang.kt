@@ -18,5 +18,6 @@ object Cheonsang : ModInitializer {
         PoseServer.register()
         VanillaSync.register()
         Telescope.register()
+        Equipment.register()
     }
 }

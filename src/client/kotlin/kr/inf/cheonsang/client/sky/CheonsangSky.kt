@@ -517,7 +517,7 @@ object CheonsangSky {
         val view = Vec3(m[0] * f.x() + m[3] * f.y() + m[6] * f.z(), m[1] * f.x() + m[4] * f.y() + m[7] * f.z(), m[2] * f.x() + m[5] * f.y() + m[8] * f.z()).normalized()
         // 1.6.2: 실사 사진 — 장노출 모드에서 확대 중일 때 화면 근처 것만
         PhotoSky.update(view.takeIf { photo && TelescopeView.magnifying }, half, TelescopeView.zoom, now)
-        if (!TelescopeView.active || !Packs.hiOk || RenderSystem.getCompiledPipelineNullable(MILKY_PIPELINE) == null) return
+        if (!TelescopeView.optical || !Packs.hiOk || RenderSystem.getCompiledPipelineNullable(MILKY_PIPELINE) == null) return
         val lv = TileSky.levelFor(photo, fov / h) ?: return
         tileDraw = TileSky.update(view, half, lv, now)
     }
@@ -659,11 +659,11 @@ object CheonsangSky {
             if (milky != null) {
                 // 0.1.8: 배율을 올리면 은하수 그림을 뺌 (×7 그대로 → ×25 약 0.27 → ×40 이상 0). 대신 9등 넘는 배경 별이 드러남
                 // 1.2.2: 장노출(사진) 모드는 안 줄임 — 사진은 확대해도 은하수 빛이 그대로 (고증화 표)
-                val z = if (TelescopeView.active) TelescopeView.zoom else 1.0
+                val z = if (TelescopeView.optical) TelescopeView.zoom else 1.0
                 val photo = photoOn
                 // 1.5.0: 배율 감쇄 = 출사동 기준 표면 밝기 (0 안 됨, Visibility.milkyFactor). 그림은 ×7→×40 사이에 은하수 → 조각으로 넘김 (해상도)
                 // 단 은하수는 최소 MW_FLOOR 만큼 남김 (조각 밖 은하수가 사라지지 않게, TBD). 장노출(사진)은 안 줄임
-                val zoomK = if (photo) 1f else kr.inf.cheonsang.client.Visibility.milkyFactor(TelescopeView.opticalZoom.takeIf { TelescopeView.active } ?: 1.0).toFloat()
+                val zoomK = if (photo) 1f else kr.inf.cheonsang.client.Visibility.milkyFactor(TelescopeView.opticalZoom.takeIf { TelescopeView.optical } ?: 1.0).toFloat()
                 val cross = (1.0 - kotlin.math.ln(z.coerceAtLeast(7.0) / 7.0) / kotlin.math.ln(40.0 / 7.0)).coerceIn(0.0, 1.0).toFloat()
                 val mw = if (photo) 1f else max(cross, MW_FLOOR)
                 // 1.8.0: Gaia 별 팩이 있으면 그 별빛(그림 속 별과 같은 별)만큼 그림을 줄임 — 팩 없으면 1
@@ -677,7 +677,7 @@ object CheonsangSky {
                 else draw(pass, "milkyway", if (photo) GLOW_PIPELINE else GRAY_PIPELINE, skyTransform(Vector4f(k, k, k, k)), milkyTexture(), milky, milkyIndexCount)
                 // 1.0.2: 은하수가 빠지는 만큼 은하수 속 천체 조각이 채움
                 // 1.5.0: 1.3.0 임시 곡선(×200↑ 0) 폐기 — 은하수와 같은 배율 감쇄 (대·소마젤란이 고배율에서도 옅게 남음)
-                if (TelescopeView.active && mw < 0.999f) drawMwPatches(pass, 0.75f * faint * zoomK * (1f - mw))
+                if (TelescopeView.optical && mw < 0.999f) drawMwPatches(pass, 0.75f * faint * zoomK * (1f - mw))
             }
             if (dsoVersion != kr.inf.cheonsang.client.Visibility.version) {
                 dsoMeshes.values.forEach { it.buffer.close() }; dsoMeshes.clear()
@@ -697,7 +697,7 @@ object CheonsangSky {
             }
             if (TelescopeView.magnifying && photoOn) drawPhotos(pass, faint)
             // 1.1.2: 별자리 그림 — 망원경 켠 동안, 은은하게 (더하기 합성, 검은 바탕은 안 보임)
-            if (TelescopeView.active && TelescopeView.level < 1 && TelescopeFilter.art && artLoaded) artBuffer?.let {  // 1.1.5: ×1 만 (×7부터 끔)
+            if (TelescopeView.active && !TelescopeView.magnifying && TelescopeFilter.art && artLoaded) artBuffer?.let {  // 1.1.5: ×1 만 (×7부터 끔)
                 val k = 0.32f * b  // 1.1.4: 달빛과 무관 (밤 정도만)
                 draw(pass, "art", GLOW_PIPELINE, skyTransform(Vector4f(k, k, k, k)), TEX_ART, it, artIndexCount)
             }
@@ -720,10 +720,16 @@ object CheonsangSky {
         val mj = Vec3(m[0] * w.x + m[3] * w.y + m[6] * w.z, m[1] * w.x + m[4] * w.y + m[7] * w.z, m[2] * w.x + m[5] * w.y + m[8] * w.z)
         return Matrix4f().zero().m00(mj.x.toFloat()).m01(mj.y.toFloat()).m02(mj.z.toFloat()).m03(kotlin.math.cos(Math.toRadians(moonRadius * 1.03)).toFloat())
             .m10(Minecraft.getInstance().window.height.toFloat())  // 1.4.0: 별 반지름을 화면 픽셀로 (stars.vsh)
+            // 2.1.0-dev4: 설치 망원경 — 반사(200·305) 회절 스파이크 · 80mm 굴절 색수차 (확대 중일 때만)
+            // 2.1.0-dev12: 스파이크 세기 = 길이·밝기 — 200 가늘고 짧게 0.65, 305 돕소니언 길고 밝게 1.2. 굴절·쌍안경·디버그 망원경은 없음
+            .m11(if (TelescopeView.magnifying && TelescopeView.mode == TelescopeView.Mode.MOUNT) spikeOf(kr.inf.cheonsang.client.Optics.apertureMm) else 0f)
+            .m12(if (TelescopeView.magnifying && TelescopeView.mode == TelescopeView.Mode.MOUNT && kr.inf.cheonsang.client.Optics.apertureMm.toInt() == 80) 1f else 0f)
             // 1.5.0: 월드 위쪽(J2000) · 소광 계수 / 굴절·색 빠짐 켜짐 · 반짝임 세기·시각 (1.5.1)
             .m20(m[3].toFloat()).m21(m[4].toFloat()).m22(m[5].toFloat()).m23(if (kr.inf.cheonsang.client.Visibility.on(kr.inf.cheonsang.client.Visibility.Fx.EXTINCTION)) kr.inf.cheonsang.client.Visibility.K_V.toFloat() else 0f)
             .m30(if (kr.inf.cheonsang.client.Visibility.on(kr.inf.cheonsang.client.Visibility.Fx.REFRACTION)) 1f else 0f).m31(if (kr.inf.cheonsang.client.Visibility.on(kr.inf.cheonsang.client.Visibility.Fx.COLORLOSS)) 1f else 0f).m32(twinkle).m33(twinkleTime())
     }
+
+    private fun spikeOf(mm: Double): Float = when { mm >= 300 -> 1.2f; mm >= 200 -> 0.65f; else -> 0f }
 
     /** 1.7.0: 별 상 최소 반지름 (px) = 회절·시상 (″) × 화면 px/″ — 배율이 구경×2 를 넘으면 커져 흐려짐 */
     private fun starBlurPx(): Float = if (TelescopeView.magnifying) {
@@ -925,7 +931,7 @@ object CheonsangSky {
         if (m > lim + 0.5f) return
         // 2.0.3-dev4: 빛점(별 셰이더)과 같은 진하기 곡선 — 전 (lim+1.5−m)/2 는 한계보다 1등만 밝아도 꽉 차서 밝은 하늘에서 행성 원판이 또렷했음
         val pb = (((lim + 0.5f - m) / 5f).coerceIn(0f, 1f).pow(1.4f) * 1.25f).coerceAtMost(1f) * c
-        val zoom = if (TelescopeView.active) TelescopeView.zoom.toFloat() else 1f
+        val zoom = if (TelescopeView.optical) TelescopeView.zoom.toFloat() else 1f
         val pointR = (0.20f * 10f.pow(-0.1f * (p.mag.toFloat() - 6f))).coerceIn(0.18f, 1.1f) / 2 / zoom
         val alpha = ((lim + 0.5f - m) / 5.0f).coerceIn(0.04f, 1f).pow(1.6f) * c
         val rgb = StarCatalog.color(p.planet.bv.toFloat())
@@ -1305,7 +1311,7 @@ object CheonsangSky {
         // 1시간마다 0 으로 돌아가면 정각마다 오로라 모양이 툭 바뀜 → 약 28시간 주기 (float 정밀도 0.01초 안쪽)
         val t = ((System.nanoTime() % 100_000_000_000_000L) / 1e9).toFloat()
         // 넓은 현상이라 망원경 배율이 오를수록 옅게
-        val zoomFade = if (TelescopeView.active) (1.0 / (1.0 + (TelescopeView.zoom - 1.0) * 0.15)).toFloat() else 1f
+        val zoomFade = if (TelescopeView.optical) (1.0 / (1.0 + (TelescopeView.zoom - 1.0) * 0.15)).toFloat() else 1f
         val k = (0.15f + 0.85f * st) * zoomFade
         val prm = Matrix4f().zero().m00(t).m01(st).m02(distKm).m03(if (latitude < 0) -1f else 1f)
         val transform = RenderSystem.getDynamicUniforms().writeTransform(Matrix4f(RenderSystem.getModelViewStack()), Vector4f(1f, 1f, 1f, k), org.joml.Vector3f(), prm)
@@ -1564,7 +1570,7 @@ object CheonsangSky {
      * 1.0.2: 맨눈(5.5등 기준)만 그리던 것을 망원경 배율 단계마다 그 한계등급까지 (최대 11등) — 전에는 6등보다 어두운 163개가 망원경에서도 안 보였음.
      * 은하수 조각으로 그리는 것(마젤란·M24·C99)과 암흑성운은 제외 (더하기 합성으로는 어둡게 못 그림). 별 천체(M40·M73)는 작은 빛점.
      */
-    private fun dsoKey() = if (TelescopeView.active) TelescopeView.level else -1
+    private fun dsoKey() = TelescopeView.skyLevel()  // 2.1.0-dev12: 쌍안경 ×1 = 맨눈, 쌍안경 ×10 = 가까운 단계 (전: 디버그 망원경 단계가 그대로 남음)
     private fun dsoLimit(key: Int) =
         if (key < 0) DSO_NAKED_MAG else minOf(DSO_NAKED_MAG + kr.inf.cheonsang.client.Optics.gain(TelescopeView.LEVELS[key]), TelescopeView.MAX_LIMIT.toDouble())
 
@@ -1639,7 +1645,7 @@ object CheonsangSky {
         bytes.use {
             val bb = BufferBuilder(bytes, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR)
             for (o in list) {
-                val c4 = GalaxySketch.colors(o, zoom, 0.75)
+                val c4 = GalaxySketch.colors(o, zoom, if (zoom <= 1.0) 0.5 else 0.75)   // 2.1.0-dev9: 맨눈은 흐리게 (전 0.75)
                 // UV.x = 칸 번호 × 2 + 사각형 안 위치 (칸 없으면 −2 + 위치 → 형태 그림)
                 val tileOff = GalaxySketch.shape(o).tile.let { if (it >= 0) it * 2.0 else -2.0 }
                 val q = c4[0] / 255.0

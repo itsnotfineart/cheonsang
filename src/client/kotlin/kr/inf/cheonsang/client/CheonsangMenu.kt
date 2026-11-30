@@ -123,6 +123,7 @@ object CheonsangMenu {
         var pickAp = Optics.apertureMm.toInt()
         gear.addEntry(e.startSelector(t("cheonsang.menu.aperture"), Optics.APERTURES.toTypedArray(), Optics.apertureMm.toInt())
             .setNameProvider { Component.literal("${it}mm") }.setSaveConsumer { pickAp = it }.build())
+        gear.addEntry(e.startBooleanToggle(t("cheonsang.menu.flip"), f.flipImage).setTooltip(t("cheonsang.menu.flip_tip")).setSaveConsumer { f.flipImage = it }.build())
         gear.addEntry(e.startTextDescription(Component.literal(Packs.summary())).build())
 
         b.setSavingRunnable {

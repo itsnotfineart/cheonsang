@@ -37,6 +37,8 @@ object TelescopeFilter {
     var korean = false
     /** 1.10.1: 화면 낮밤(하늘·안개·땅빛)을 천상 해 고도로 (끄면 바닐라 하루, 기본 켬) */
     var visualDay = true
+    /** 2.1.0-dev5: 설치 망원경 상 방향 (굴절 좌우 반전 · 반사 180°) */
+    var flipImage = false
 
     // 1.2.1 정보 카드·글씨 (설정 화면)
     /** 0 왼쪽 위 · 1 오른쪽 위 · 2 왼쪽 아래 · 3 오른쪽 아래 */

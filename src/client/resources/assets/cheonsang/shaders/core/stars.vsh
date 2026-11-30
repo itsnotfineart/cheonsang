@@ -15,6 +15,8 @@ layout(location = 2) in vec4 Color;
 
 layout(location = 0) out vec2 corner;
 layout(location = 1) out vec4 starColor;
+// 2.1.0-dev4: x = 사각형 배율(밝은 별만 키움), y = 회절 스파이크 세기, z = 색수차 세기 (TextureMat[1].y = 스파이크 켜짐, .z = 색수차 켜짐)
+layout(location = 2) out vec3 fx;
 
 void main() {
     int id = int(UV0.y + 0.5);
@@ -53,7 +55,12 @@ void main() {
     alpha *= min(1.0, (wantPx / r) * (wantPx / r)) * 1.25;
     vec4 view = ModelViewMat * vec4(pos, 1.0);
     // 사각형 반 폭 = 2r (가우스 꼬리). 시야가 좁아져도(ProjMat[1][1] 증가) 화면 크기 유지
-    float ndcHalf = 2.0 * r / (screenH * 0.5);
+    float bright = clamp((limit - mag - 3.0) / 5.0, 0.0, 1.0);
+    float spike = TextureMat[1].y * bright;
+    float ca = TextureMat[1].z * bright;
+    float grow = 1.0 + 5.0 * spike + 1.5 * ca;
+    fx = vec3(grow, spike, ca);
+    float ndcHalf = 2.0 * r * grow / (screenH * 0.5);
     view.xy += c * (ndcHalf * -view.z / ProjMat[1][1]);
     gl_Position = ProjMat * view;
     corner = c * 0.5 + 0.5;

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " M ",
+    "BRB",
+    "WWW"
+  ],
+  "key": {
+    "M": "cheonsang:large_mirror",
+    "B": "minecraft:iron_block",
+    "R": "minecraft:redstone",
+    "W": "#minecraft:logs"
+  },
+  "result": {
+    "id": "cheonsang:scope_305",
+    "count": 1
+  }
+}

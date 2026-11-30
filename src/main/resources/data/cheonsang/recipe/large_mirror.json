@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "cheonsang:mirror",
+    "cheonsang:mirror",
+    "minecraft:diamond",
+    "minecraft:amethyst_block"
+  ],
+  "result": {
+    "id": "cheonsang:large_mirror",
+    "count": 1
+  }
+}

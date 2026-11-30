@@ -26,6 +26,12 @@ public abstract class MouseHandlerMixin {
         TelescopeView.track();
     }
 
+    /** 2.1.0-dev4: 설치 망원경 아래 30° 제한을 마우스로 돌린 바로 그 프레임에 (틱마다 되돌리면 떨림) */
+    @Inject(method = "turnPlayer", at = @At("RETURN"))
+    private void cheonsang$clamp(double movementTime, CallbackInfo ci) {
+        TelescopeView.clampPitch();
+    }
+
     @Inject(method = "turnPlayer", at = @At("HEAD"))
     private void cheonsang$slow(double movementTime, CallbackInfo ci) {
         // 1.1.3: 추적 고정 중엔 마우스 움직임 버림 (크게 움직이면 해제)

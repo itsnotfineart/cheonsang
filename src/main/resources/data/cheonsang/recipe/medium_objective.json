@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "cheonsang:small_objective",
+    "minecraft:quartz_block",
+    "minecraft:amethyst_shard"
+  ],
+  "result": {
+    "id": "cheonsang:medium_objective",
+    "count": 1
+  }
+}

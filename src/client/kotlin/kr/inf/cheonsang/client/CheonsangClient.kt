@@ -22,6 +22,11 @@ object CheonsangClient : ClientModInitializer {
         ClientConfig.load()
         ClientConfig.applyStandalone()
         TelescopeView.register()
+        // 2.1.0 설치 망원경: 서버가 접속·끊김을 알림
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(kr.inf.cheonsang.Equipment.ENTER) { p, _ -> TelescopeView.mountEnter(p.pos, p.aperture, p.yaw, p.pitch) }
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(kr.inf.cheonsang.Equipment.EXIT) { p, _ -> TelescopeView.mountExit(p.pos) }
+        // 2.1.0-dev2: 경통을 방향대로 그리는 렌더러
+        net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry.register(kr.inf.cheonsang.Equipment.SCOPE_ENTITY) { ScopeRenderer() }
         TelescopeHud.register()
         FindGuide.register()
         TelescopeFilter.register()
@@ -150,6 +155,7 @@ object ClientConfig {
                     d["art"]?.let { TelescopeFilter.art = it.asBoolean }
                     d["korean"]?.let { TelescopeFilter.korean = it.asBoolean }
                     d["visualDay"]?.let { TelescopeFilter.visualDay = it.asBoolean }
+                    d["flipImage"]?.let { TelescopeFilter.flipImage = it.asBoolean }
                     d["cardCorner"]?.let { TelescopeFilter.cardCorner = it.asInt.coerceIn(0, 3) }
                     d["cardOpacity"]?.let { TelescopeFilter.cardOpacity = it.asFloat.coerceIn(0.1f, 1f) }
                     d["cardAltAz"]?.let { TelescopeFilter.cardAltAz = it.asBoolean }
@@ -229,6 +235,7 @@ object ClientConfig {
                 addProperty("grid", TelescopeFilter.grid); addProperty("altaz", TelescopeFilter.altaz)
                 addProperty("bounds", TelescopeFilter.bounds); addProperty("card", TelescopeFilter.card); addProperty("art", TelescopeFilter.art); addProperty("korean", TelescopeFilter.korean)
                 addProperty("visualDay", TelescopeFilter.visualDay)
+                addProperty("flipImage", TelescopeFilter.flipImage)
                 addProperty("cardCorner", TelescopeFilter.cardCorner); addProperty("cardOpacity", TelescopeFilter.cardOpacity)
                 addProperty("cardAltAz", TelescopeFilter.cardAltAz); addProperty("cardRaDec", TelescopeFilter.cardRaDec)
                 addProperty("cardRiseSet", TelescopeFilter.cardRiseSet); addProperty("uiScale", TelescopeFilter.uiScale)

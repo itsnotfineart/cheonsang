@@ -7,7 +7,8 @@ A Fabric mod for Minecraft 26.3 that replaces the overworld sky with the real ce
 ## Features
 - Positions of stars, Sun, Moon, planets and moons computed for the observer's date and location. Planets use a truncated VSOP87 theory (1,259 terms); the maximum difference from PyEphem for 1800–2050 is 2.4″ (Neptune) to 12.6″ (Mars).
 - Stars: HYG to magnitude 9, Tycho-2 to 13, and with the optional extra pack 32,061,510 Gaia DR3 stars to magnitude 15.2
-- Telescope with real optics: aperture 50–305 mm, eyepieces 40–3 mm, limiting magnitude, diffraction, exit pupil, seeing that changes from night to night
+- Observing equipment: four craftable telescopes placed as blocks (80 mm and 127 mm refractors and a 200 mm Newtonian on German equatorial mounts, 305 mm Dobsonian) with 11 eyepieces (40–3 mm) and tracking, plus handheld 10× binoculars
+- Real optics: limiting magnitude, diffraction, exit pupil, central obstruction and transmission losses, diffraction spikes on reflectors, optional image orientation (mirror-reversed or rotated), seeing that changes from night to night
 - Galaxies, nebulae and globular clusters drawn as seen in an eyepiece, based on Digitized Sky Survey plates
 - Sky brightness model: twilight, moonlight, airglow, light pollution, dark adaptation, extinction and refraction
 - Moon with libration and crater relief from the NASA LRO LOLA elevation model; Jupiter's bands and Great Red Spot, Saturn's rings, moons of Jupiter and Saturn at their real size
@@ -23,7 +24,7 @@ Each version's changes are in [Releases](../../releases).
 
 ## Download
 See [Releases](../../releases).
-- `cheonsang-2.0.3.jar`: the mod (required on client and server)
+- `cheonsang-2.1.0.jar`: the mod (required on client and server)
 - `cheonsang-extra-1.0.2.jar`: optional pack with Gaia stars to magnitude 15.2, Milky Way 16K/32K and an 8K Moon map with elevation data (about 443 MB). Requires Cheonsang 2.0.2 or later.
 
 ## Requirements

@@ -35,26 +35,18 @@ float vnoise2(vec2 p) {
     return mix(mix(hash2(i), hash2(i + vec2(1, 0)), u.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), u.x), u.y);
 }
 
-void main() {
-    float q = max(prm.r, 0.05);
-    float g = floor(prm.g * 255.0 + 0.5);
-    float code = floor(g / 16.0);
-    float seed = g - code * 16.0;
-    float type = mod(code, 8.0);
-    bool barred = code >= 8.0;
-    float qq = max(q, 0.15);
+// 2.1.0-dev11: 한 점(uv)의 밝기 — 화면에서 작을 때 한 화면 픽셀 안을 여러 번 읽어 평균 (밉맵 대신, 은하가 작게 보일 때 반짝임)
+float gQ, gCode, gSeed, gType, gQQ, gThr, gBig, gFw;
+bool gBarred;
+
+float shade(vec2 uv) {
+    float q = gQ; float code = gCode; float seed = gSeed; float type = gType; float qq = gQQ;
+    float thr = gThr; float big = gBig; bool barred = gBarred;
     float x = uv.x * EXT;
     float y = uv.y * EXT * qq;
-
-    // 원반 면 위치 (기울기 풀기)
     float xd = x;
     float yd = y / q;
     float rd = sqrt(xd * xd + yd * yd);
-    // 문턱: a = −log10(문턱)/2.5, 하늘이 밝으면 올라감
-    float thr = pow(10.0, -2.5 * prm.a) * pow(max(ColorModulator.a, 0.02), -0.8);
-    // dev2: 상이 크게 보일수록 눈이 구조(팔·먼지띠)를 더 잘 알아봄 → 구조 문턱을 낮춤 (같은 밝기라도 큰 구경·고배율로 크게 보면 더 드러남, 11-14 지율님)
-    float scrPx = 2.0 / max(length(fwidth(uv)), 1e-6);
-    float big = 0.3 * smoothstep(150.0, 900.0, scrPx);
     float I;
     if (tile > -0.5) {
         // 사진 판: 칸 안 위치 → 판 좌표 (가장자리 반 픽셀 안쪽)
@@ -76,8 +68,7 @@ void main() {
         Is = 0.5 * Is / 8.0 + 0.5 * Ic;
         // 구조는 빛이 문턱보다 꽤 밝은 곳에서만, 화면에서 칸 픽셀이 화면 픽셀보다 작으면 매끈한 쪽
         float sv = smoothstep(0.35 - big, 0.9 - big, log(max(Is, 1e-6) / thr) / 2.302585);
-        float fw = length(fwidth(l01)) * 128.0;
-        sv *= 1.0 - smoothstep(0.7, 2.0, fw);
+        sv *= 1.0 - smoothstep(0.7, 2.0, gFw);
         I = mix(Is, Ic, sv);
     } else if (type < 0.5) {
         // 타원은하: 세르식 n=2, 유효 반지름 0.22
@@ -115,12 +106,45 @@ void main() {
         float Is = fb * bul + fd * Ids * trunc;
         // 구조(나선팔·막대·덩어리)는 빛이 문턱보다 꽤 밝은 곳에서만 보임 (명암 감도) — 작은 구경·문턱 근처는 매끈한 빛만
         float sv = smoothstep(0.35 - big, 0.9 - big, log(max(Is, 1e-6) / thr) / 2.302585);
+        sv *= 1.0 - smoothstep(0.7, 2.0, gFw);   // dev11: 화면에서 작으면 팔·덩어리 무늬 안 그림 (픽셀보다 잘아서 반짝임)
         I = mix(Is, fb * bul + fd * Id * trunc, sv);
         // 옆으로 누운 나선: 원반 가운데 암흑대 (살짝 한쪽으로)
         if (type > 1.5 && type < 5.5 && q < 0.35) {
             float w = 0.03 + 0.1 * q;
             I *= 1.0 - 0.75 * exp(-((y - 0.02) / w) * ((y - 0.02) / w)) * (1.0 - smoothstep(0.7, 1.0, abs(x)));
         }
+    }
+    return I;
+}
+
+void main() {
+    float q = max(prm.r, 0.05);
+    float g = floor(prm.g * 255.0 + 0.5);
+    float code = floor(g / 16.0);
+    float seed = g - code * 16.0;
+    float type = mod(code, 8.0);
+    bool barred = code >= 8.0;
+    float qq = max(q, 0.15);
+    // 문턱: a = −log10(문턱)/2.5, 하늘이 밝으면 올라감
+    float thr = pow(10.0, -2.5 * prm.a) * pow(max(ColorModulator.a, 0.02), -0.8);
+    // dev2: 상이 크게 보일수록 눈이 구조(팔·먼지띠)를 더 잘 알아봄 → 구조 문턱을 낮춤 (같은 밝기라도 큰 구경·고배율로 크게 보면 더 드러남, 11-14 지율님)
+    float scrPx = 2.0 / max(length(fwidth(uv)), 1e-6);
+    float big = 0.3 * smoothstep(150.0, 900.0, scrPx);
+    gQ = q; gCode = code; gSeed = seed; gType = type; gQQ = qq; gThr = thr; gBig = big; gBarred = barred;
+    // 형태 그림의 무늬 크기·사진 판 칸 픽셀 기준: 화면 픽셀 하나에 판 픽셀 몇 개
+    gFw = length(fwidth(uv)) * 64.0;
+    vec2 du = dFdx(uv), dv = dFdy(uv);
+    float I;
+    if (gFw < 1.0) I = shade(uv);
+    else {
+        // 화면 픽셀 안 4×4 (판 픽셀이 화면 픽셀의 3배 넘게 작으면) 또는 2×2 고르게 읽어 평균
+        int n = gFw > 3.0 ? 4 : 2;
+        I = 0.0;
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {
+            vec2 o = (vec2(i, j) + 0.5) / float(n) - 0.5;
+            I += shade(uv + du * o.x + dv * o.y);
+        }
+        I /= float(n * n);
     }
     // 사각형 끝에서 잘리지 않게
     I *= 1.0 - smoothstep(0.85, 1.0, max(abs(uv.x), abs(uv.y)));

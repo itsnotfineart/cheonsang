@@ -1,5 +1,5 @@
 {
-  "item.cheonsang.telescope": "천체망원경",
+  "item.cheonsang.telescope": "디버그 망원경",
   "key.cheonsang.filter": "망원경 표시 바꾸기",
   "key.cheonsang.track": "천체 추적 (누른 채 좌클릭)",
   "key.cheonsang.aperture": "대물 구경 (누른 채 휠)",
@@ -251,7 +251,7 @@
   "cheonsang.telescopeview.5": "{0}mm · 초점 {1}mm · 접안 {2} · ×{3}",
   "cheonsang.telescopeview.seeing": " · 시상 {0}″",
   "cheonsang.telescopeview.6": "망원경 조작: 휠 = 접안(배율) · {0}+휠 = 대물 구경 · 좌클릭 = 천체 선택 · ",
-  "cheonsang.telescopeview.7": "{0}+좌클릭 = 추적 · {1} = 표시 설정 · 우클릭 = 끄기",
+  "cheonsang.telescopeview.7": "{0}+좌클릭 = 추적 · Ctrl+좌클릭 = 선택 해제 · {1} = 표시 설정 · 우클릭 = 끄기",
   "cheonsang.tonight.1": "월드 없음",
   "cheonsang.tonight.2": " | 시각 = {0} 시계",
   "cheonsang.tonight.3": "오늘 밤 {0} | {1}",
@@ -510,5 +510,16 @@
   "cheonsang.menu.server_rate": "시간 흐름 배율",
   "cheonsang.menu.server_realtime": "리얼타임",
   "cheonsang.menu.next": "다음 현상",
-  "cheonsang.menu.aperture": "망원경 구경"
+  "cheonsang.menu.aperture": "망원경 구경",
+  "item.cheonsang.binoculars": "쌍안경",
+  "item.cheonsang.small_objective": "소형 대물렌즈",
+  "item.cheonsang.medium_objective": "중형 대물렌즈",
+  "item.cheonsang.mirror": "반사경",
+  "item.cheonsang.large_mirror": "대형 반사경",
+  "block.cheonsang.scope_80": "80mm 굴절 망원경",
+  "block.cheonsang.scope_127": "127mm 굴절 망원경",
+  "block.cheonsang.scope_200": "200mm 뉴턴식 반사 망원경",
+  "block.cheonsang.scope_305": "305mm 돕소니언",
+  "cheonsang.menu.flip": "상 방향 뒤집기",
+  "cheonsang.menu.flip_tip": "설치 망원경: 굴절은 좌우 반전, 반사는 180° (실제 망원경처럼)"
 }

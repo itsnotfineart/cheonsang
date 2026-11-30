@@ -26,14 +26,13 @@ import kotlin.math.sin
 /**
  * `/cfind <이름>` (클라이언트 명령, 0.1.3-b · 0.1.8 이름 변경): 별·행성·달·해·심원천체(M/C 번호)·별자리 위치 한 줄 + 방향 화살표.
  * 1.8.3: 위성·유성우 복사점·달 지명 · 영어 이름 · 별 부호(그리스 문자·플램스티드, 한글/영어/약자/소유격) · HD · 반성(B·C) 도.
- * 시점은 돌리지 않는다. 화살표는 60초 동안, 천체가 화면 안에 들어오면 화살표 대신 테두리 표시.
+ * 시점은 돌리지 않는다. 천체가 화면 밖이면 화살표, 안에 들어오면 테두리 표시.
+ * 2.1.0-dev11: 시간·가운데 맞춤으로 지우지 않음. dev12: 망원경·쌍안경 켠 상태의 좌클릭(= 선택)에서만 지움.
  * 0.1.3-b~0.1.7 은 `/cele find` 였으나, 서버 `/cele` 와 이름이 겹치면 Fabric 이 클라이언트 하위 명령을 자동완성에서 버리고
  * 나머지 하위 명령은 가로채 서버로 넘기다 튕기는 문제가 있어 따로 뺌. `/cele` 는 서버 명령 그대로.
  */
 object FindGuide {
-    private const val SHOW_MS = 60_000L
     private const val COLOR = 0xFFFFD050.toInt()
-    private const val FOUND_RADIUS = 16.0
 
     /** 찾을 수 있는 것 하나. names = 입력과 맞춰 볼 이름들 (첫 번째가 자동완성에 뜨는 이름) */
     private class Target(val names: List<String>, val display: String, val dir: () -> Vec3?, val info: () -> String?) {
@@ -50,7 +49,6 @@ object FindGuide {
     }
 
     private var current: Target? = null
-    private var until = 0L
 
     private fun jdNow() = CheonsangSky.clock.jd((Minecraft.getInstance().level?.defaultClockTime ?: 0L).toDouble())
 
@@ -428,14 +426,12 @@ object FindGuide {
                                     t.info()?.let { parts += it }
                                     c.source.sendFeedback(Component.literal(parts.joinToString(" | ")))
                                     current = t
-                                    until = System.currentTimeMillis() + SHOW_MS
                                     if (auto) {
                                         if (alt < -0.5) c.source.sendError(Component.literal(L.t("cheonsang.findguide.34")))
                                         else {
                                             val on = TelescopeView.ensureOn()
                                             TelescopeView.lookAt(Visibility.refractWorld(d))
                                             if (on) { val lk = t.lock; val nt = t.lockNote; if (lk != null) TelescopeHud.lockSoon(lk) { nt?.invoke() } else TelescopeHud.lockCenterSoon() }
-                                            current = null
                                         }
                                     }
                                     // 1.10.1-dev8: 지금 관측 조건이 아니면 가장 좋은 밤 + [위치]·[이동](OP)·[다음] (/cwhen <천체> 와 같은 계산)
@@ -453,16 +449,23 @@ object FindGuide {
     }
 
 
+    /** 2.1.0-dev11: 좌클릭 (MinecraftMixin.startAttack) 때 표시 지움 */
+    @JvmStatic
+    fun clear() { current = null }
+
     private fun draw(g: GuiGraphicsExtractor) {
         val t = current ?: return
-        if (System.currentTimeMillis() > until || !CheonsangSky.isActive()) { current = null; return }
-        val dir = t.dir()?.normalized() ?: return
+        if (!CheonsangSky.isActive()) return
+        // 2.1.0-dev13: 그려진 자리에 맞춤 — 이번 프레임 하늘로 옮기고(지난 프레임 행렬이면 시점 돌릴 때 한 박자 늦음),
+        // 하늘처럼 대기 굴절로 들어 올림 (심원천체는 하늘도 굴절 없이 그림, TelescopeHud.drawnDir 과 같게)
+        val raw = t.dir()?.normalized() ?: return
+        val now = CheonsangSky.skyMatNow()
+        val moved = if (now != null) CheonsangSky.toNow(raw, now).normalized() else raw
+        val dir = if (t.kind == CWhen.Kind.DEEP) moved else Visibility.refractWorld(moved)
         val mc = Minecraft.getInstance()
         val pr = TelescopeHud.Projector(mc)
         val p = pr.project(dir)
         val inView = p != null && p[0] in 8.0..pr.w - 8 && p[1] in 8.0..pr.h - 8 && (!TelescopeView.active || pr.fromCenter(p) < pr.radius * 0.8)
-        // 조준선 가운데(반경 16 GUI 픽셀)에 들어오면 찾은 것으로 보고 표시 끝 (0.1.9)
-        if (p != null && pr.fromCenter(p) <= FOUND_RADIUS) { current = null; return }
         if (inView) {
             // 테두리 (모서리 4개)
             val x = p!![0].roundToInt(); val y = p[1].roundToInt(); val r = 7; val k = 3

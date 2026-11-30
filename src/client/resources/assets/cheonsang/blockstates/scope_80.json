@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "half=lower": {
+      "model": "cheonsang:block/scope_80"
+    },
+    "half=upper": {
+      "model": "cheonsang:block/scope_80"
+    }
+  }
+}

@@ -105,7 +105,9 @@ object TelescopeHud {
             if (z <= 0.05) return null
             val right = -(d.x * l.x() + d.y * l.y() + d.z * l.z()) / z
             val up = (d.x * u.x() + d.y * u.y() + d.z * u.z()) / z
-            return doubleArrayOf(w / 2 + right / t * h / 2, h / 2 - up / t * h / 2)
+            // 2.1.0-dev5: 상 뒤집기 중이면 이름표·선도 같은 쪽으로 (화면 후처리와 맞춤)
+            val fx = TelescopeView.flipX(); val fy = TelescopeView.flipY()
+            return doubleArrayOf(w / 2 + (if (fx) -1 else 1) * right / t * h / 2, h / 2 - (if (fy) -1 else 1) * up / t * h / 2)
         }
 
         fun fromCenter(p: DoubleArray) = hypot(p[0] - w / 2, p[1] - h / 2)
@@ -475,7 +477,7 @@ object TelescopeHud {
         val s = scale.toDouble(); val sw = mc.window.width.toDouble(); val sh = mc.window.height.toDouble()
         val k = pr.h / 2 / pr.t
         val step = if (!decimate) 1 else {
-            val z = if (TelescopeView.active) TelescopeView.LEVELS[TelescopeView.level] else 1.0
+            val z = if (TelescopeView.active) TelescopeView.zoom else 1.0  // 2.1.0-dev12: 쌍안경은 단계 대신 실제 배율
             if (z < 3) 4 else if (z < 15) 2 else 1
         }
         for ((i, a) in set.polys.withIndex()) {
@@ -741,7 +743,7 @@ object TelescopeHud {
     private fun pickNow() {
         val mc = Minecraft.getInstance()
         // 1.1.1: Shift(웅크리기 키) + 좌클릭 = 선택 해제 (1.1.3: 추적도 해제)
-        if (mc.options.keyShift.isDown) {
+        if (mc.hasControlDown()) {  // 2.1.0-dev2: Ctrl+좌클릭 (전 Shift — 설치 망원경에서 시프트 = 나오기와 겹침)
             mc.player?.sendOverlayMessage(Component.literal(if (selected != null) L.t("cheonsang.telescopehud.33") else L.t("cheonsang.telescopehud.32")))
             selected = null; locked = null
             return

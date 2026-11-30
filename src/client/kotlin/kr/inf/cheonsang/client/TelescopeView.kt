@@ -55,10 +55,29 @@ object TelescopeView {
     private var fromZoom = LEVELS[1]
     private var switchStart = 0L
 
+    /** 2.1.0: 무엇으로 보는 중 — 디버그 망원경(손) · 쌍안경 · 설치 망원경 */
+    enum class Mode { HAND, BINOC, MOUNT }
+    @JvmStatic
+    var mode = Mode.HAND
+        private set
+    /** 설치 망원경 자리 (MOUNT 일 때) */
+    var mountPos: net.minecraft.core.BlockPos? = null
+        private set
+    /** 2.1.0-dev2: 설치 망원경 뒤에 선 자리 (보는 동안 고정) */
+    private var standAt: net.minecraft.world.phys.Vec3? = null
+    private var lastAimYaw = Float.NaN
+    private var lastAimPitch = Float.NaN
+    private var aimTick = 0
+    /** 쌍안경: 배율 고정 */
+    private var fixedZoom: Double? = null
+    const val BINOC_ZOOM = 10.0
+    const val BINOC_APERTURE = 50
+
     /** 지금 배율 — 단계가 바뀐 뒤 0.2초 동안 이전 배율에서 로그 비율로 넘어감 */
     @JvmStatic
     val zoom: Double
         get() {
+            fixedZoom?.let { return it }
             val to = LEVELS[level]
             val t = ((System.nanoTime() - switchStart).toDouble() / SWITCH_NANOS).coerceIn(0.0, 1.0)
             if (t >= 1.0) return to
@@ -68,7 +87,19 @@ object TelescopeView {
 
     /** 확대해서 보는 중 (×1 이 아님) — 해·달 실제 크기, 자세한 달 지도, 사진 등 */
     @JvmStatic
-    val magnifying get() = active && level > 0
+    val magnifying get() = active && (fixedZoom?.let { it > 1.01 } ?: (level > 0))
+
+    /** 2.1.0-dev12: 하늘을 장비로 보는 중 — 쌍안경 ×1 은 맨눈과 같게 (선·이름 등 HUD 는 active 그대로) */
+    @JvmStatic
+    val optical get() = active && (mode != Mode.BINOC || magnifying)
+
+    /** 2.1.0-dev12: 심원천체 그리기 단계 (−1 = 맨눈). 쌍안경은 디버그 망원경 단계가 남아 있으면 안 되니 ×10 에 가장 가까운 단계 */
+    @JvmStatic
+    fun skyLevel(): Int = when {
+        !optical -> -1
+        mode == Mode.BINOC -> LEVELS.indices.minBy { kotlin.math.abs(kotlin.math.ln(LEVELS[it] / BINOC_ZOOM)) }
+        else -> level
+    }
 
     /** 광학 배율 (전자줌 빼고) — 한계등급·성운·은하수 곡선은 이것으로 */
     @JvmStatic
@@ -76,7 +107,7 @@ object TelescopeView {
 
     /** 지금 보이는 한계등급 */
     fun limit(naked: Float): Float =
-        if (!active) naked else (naked + Optics.gain(opticalZoom).toFloat()).coerceAtMost(MAX_LIMIT).coerceAtLeast(naked)
+        if (!optical) naked else (naked + Optics.gain(opticalZoom).toFloat()).coerceAtMost(MAX_LIMIT).coerceAtLeast(naked)
 
     /** 1.2.0 (O2): 망원경을 손(주·보조)에 들고 있는지 — 큰 그림 미리 올리기 */
     fun held(): Boolean {
@@ -85,10 +116,39 @@ object TelescopeView {
     }
 
     fun register() {
-        Telescope.clientToggle = { toggle() }
+        Telescope.clientToggle = { if (!active || mode == Mode.HAND) toggle() }
+        kr.inf.cheonsang.Equipment.clientBinoculars = { toggleBinoc() }
         ClientTickEvents.END_CLIENT_TICK.register { mc ->
             val p = mc.player
-            if (active && (p == null || (!p.mainHandItem.`is`(Telescope.ITEM) && !p.offhandItem.`is`(Telescope.ITEM)))) active = false
+            if (!active) return@register
+            when (mode) {
+                Mode.HAND -> if (p == null || (!p.mainHandItem.`is`(Telescope.ITEM) && !p.offhandItem.`is`(Telescope.ITEM))) off()
+                Mode.BINOC -> if (p == null || (!p.mainHandItem.`is`(kr.inf.cheonsang.Equipment.BINOCULARS) && !p.offhandItem.`is`(kr.inf.cheonsang.Equipment.BINOCULARS))) off()
+                // 설치 망원경: 웅크리기로 나옴 (멀어지거나 망원경이 없어지면 서버가 끊음)
+                Mode.MOUNT -> if (p == null) off() else if (mc.options.keyShift.isDown && mc.gui.screen() == null) leaveMount() else {
+                    // 2.1.0-dev2: 망원경 뒤 자리에 고정 (걷기·점프 막음)
+                    clampPitch()
+                    // 2.1.0-dev3·dev4: 돌아서도 늘 접안렌즈 쪽에 서게 — 망원경 둘레를 따라 옮김 (막힌 자리면 그대로).
+                    // dev4: 바닥에 붙임 — 새 자리 발밑이 비었으면 붙잡지 않고 풀어서 떨어지게
+                    // 2.1.0-dev5: 발밑이 비면 붙잡지 않고 떨어지게 둠 → 서야 할 자리에서 옆 1.5·아래 1.5블록 넘게 멀어지면 풀림 (dev4 의 즉시 풀기 뺌)
+                    // 2.1.0-dev6: 접안 자리 바닥을 2칸 아래까지 찾음, 못 찾으면 지금 자리 유지. 멀어짐은 실제로 선 자리 기준, 들어간 뒤 0.5초는 판정 안 함
+                    // 2.1.0-dev8: 멀어짐은 "직전에 세워 둔 자리 ↔ 지금 몸" 으로 먼저 잼 — 접안렌즈가 옮겨 가서 자리가 바뀐 건 멀어짐이 아님 (적도의 자오선 넘김에서 풀리던 것)
+                    val prev = standAt
+                    if (++mountTicks > 10 && prev != null && (kotlin.math.hypot(p.x - prev.x, p.z - prev.z) > 1.5 || prev.y - p.y > 1.5)) { leaveMount(); return@register }
+                    mountPos?.let { mp -> eyeSpot(p, mp, Optics.apertureMm.toInt(), p.yRot, p.xRot)?.let { s -> standAt = s } }
+                    val st = standAt
+                    val hold = st != null && hasFloor(p, st.x, st.y, st.z)
+                    if (hold) standAt?.let { s -> if (p.position().distanceToSqr(s) > 1e-4) p.setPos(s.x, s.y, s.z); p.setDeltaMovement(0.0, kotlin.math.min(0.0, p.deltaMovement.y), 0.0) }
+                    else p.setDeltaMovement(0.0, p.deltaMovement.y, 0.0)
+                    // 시선을 서버로 (2틱마다, 바뀌었을 때만) → 경통이 따라 돎 (다른 사람 화면은 렌더러가 부드럽게 이음)
+                    if (++aimTick % 2 == 0 && (kotlin.math.abs(p.yRot - lastAimYaw) > 0.3f || kotlin.math.abs(p.xRot - lastAimPitch) > 0.3f)) {
+                        lastAimYaw = p.yRot; lastAimPitch = p.xRot
+                        val pos = mountPos
+                        if (pos != null && net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.canSend(kr.inf.cheonsang.Equipment.AIM))
+                            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(kr.inf.cheonsang.Equipment.Aim(pos, p.yRot, p.xRot))
+                    }
+                }
+            }
         }
     }
 
@@ -196,7 +256,123 @@ object TelescopeView {
         trackMat = null
     }
 
+    /** 2.1.0: 보기 끝 — 구경·배율 원래대로 */
+    private fun off() {
+        active = false; fixedZoom = null; mode = Mode.HAND; mountPos = null; standAt = null
+        Optics.reset(); Visibility.bump()
+    }
+
+    /** 2.1.0 쌍안경: 10배·50mm 고정, 휠 안 씀 */
+    private fun toggleBinoc() {
+        if (active) { if (mode == Mode.BINOC) off(); return }
+        mode = Mode.BINOC; fixedZoom = BINOC_ZOOM
+        Optics.setAperture(BINOC_APERTURE); Visibility.bump()
+        active = true; trackMat = null
+    }
+
+    /** 2.1.0 설치 망원경 접속 (서버가 허락): 그 구경, 가장 낮은 배율, 마지막 방향 */
+    fun mountEnter(pos: net.minecraft.core.BlockPos, apertureMm: Int, yaw: Float, pitch: Float) {
+        // 2.1.0-dev6: 설 자리가 없으면 아무 반응 없이 서버에 나감만 알림 (안내 문구 없음 — 지율님)
+        val pl = Minecraft.getInstance().player ?: return
+        val spot = eyeSpot(pl, pos, apertureMm, yaw, pitch.coerceAtMost(kr.inf.cheonsang.Equipment.MAX_DOWN)) ?: orbitSpot(pl, pos, yaw) ?: standSpot(pl, pos, yaw)
+        if (spot == null) {
+            if (net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.canSend(kr.inf.cheonsang.Equipment.LEAVE))
+                net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(kr.inf.cheonsang.Equipment.Leave(pos, yaw, pitch))
+            return
+        }
+        if (active) off()
+        mode = Mode.MOUNT; mountPos = pos; fixedZoom = null
+        Optics.setAperture(apertureMm); Visibility.bump()
+        level = 1; fromZoom = LEVELS[1]; switchStart = 0L
+        active = true; trackMat = null
+        setView(pl, yaw, pitch); standAt = spot; pl.setPos(spot.x, spot.y, spot.z); mountTicks = 0
+        lastAimYaw = yaw; lastAimPitch = pitch
+    }
+
+    /** 2.1.0-dev2: 망원경 뒤 (보는 방향 반대쪽 1칸) — 막혀 있으면 왼쪽·오른쪽 칸. dev6: 칸마다 바닥을 2칸 아래까지 찾음 */
+    private fun standSpot(p: net.minecraft.world.entity.player.Player, pos: net.minecraft.core.BlockPos, yaw: Float): net.minecraft.world.phys.Vec3? {
+        val r = Math.toRadians(yaw.toDouble())
+        val fx = -kotlin.math.sin(r); val fz = kotlin.math.cos(r)
+        val tries = listOf(Pair(-fx, -fz), Pair(-fx - fz, -fz + fx), Pair(-fx + fz, -fz - fx), Pair(fz, -fx), Pair(-fz, fx))
+        for ((dx, dz) in tries) {
+            val b = net.minecraft.core.BlockPos.containing(pos.x + 0.5 + dx, pos.y + 0.5, pos.z + 0.5 + dz)
+            if (b != pos) floorSpot(p, pos, b.x + 0.5, b.z + 0.5)?.let { return it }
+        }
+        return null
+    }
+
+    /** 2.1.0-dev5 상 뒤집기: 설치 망원경 확대 중 + 설정 켬. 굴절(80·127) = 좌우, 반사(200·305) = 180° */
+    private fun flipWanted() = TelescopeFilter.flipImage && active && mode == Mode.MOUNT && magnifying
+    /** 2.1.0-dev6: 뒤집기 효과를 못 불러왔으면 (믹스인이 알림) 이름표·선도 뒤집지 않음 */
+    @JvmStatic var flipFailed = false
+    private fun flipping() = flipWanted() && !flipFailed
+    @JvmStatic fun flipX() = flipping()
+    @JvmStatic fun flipY() = flipping() && Optics.apertureMm >= 200
+    private val FLIP_MIRROR = kr.inf.cheonsang.Cheonsang.id("flip_mirror")
+    private val FLIP_ROTATE = kr.inf.cheonsang.Cheonsang.id("flip_rotate")
+    @JvmStatic fun flipEffectWanted(): net.minecraft.resources.Identifier? = if (!flipWanted()) null else if (Optics.apertureMm >= 200) FLIP_ROTATE else FLIP_MIRROR
+
+    /** 2.1.0-dev4: 매 프레임 (마우스 믹스인) — 설치 망원경은 지평선 아래 30° 까지 */
+    @JvmStatic
+    fun clampPitch() {
+        if (!active || mode != Mode.MOUNT) return
+        val p = Minecraft.getInstance().player ?: return
+        val m = kr.inf.cheonsang.Equipment.MAX_DOWN
+        if (p.xRot > m) { p.xRot = m; p.xRotO = kotlin.math.min(p.xRotO, m) }
+    }
+
+    /** 2.1.0-dev6: 들어간 뒤 지난 틱 (처음 0.5초는 멀어짐 판정 안 함) */
+    private var mountTicks = 0
+
+    /** (x, y, z) 바로 아래 블록에 밟을 면이 있는지 */
+    private fun hasFloor(p: net.minecraft.world.entity.player.Player, x: Double, y: Double, z: Double): Boolean {
+        val lv = p.level()
+        val below = net.minecraft.core.BlockPos.containing(x, y - 0.01, z)
+        return !lv.getBlockState(below).getCollisionShape(lv, below).isEmpty
+    }
+
+    /** 2.1.0-dev6: (x, z) 에서 설 높이 — 망원경 층부터 2칸 아래까지 몸이 들어가고 발밑이 있는 첫 높이. 몸이 걸리거나 바닥이 없으면 null */
+    private fun floorSpot(p: net.minecraft.world.entity.player.Player, pos: net.minecraft.core.BlockPos, x: Double, z: Double): net.minecraft.world.phys.Vec3? {
+        val lv = p.level()
+        for (dy in 0 downTo -2) {
+            val y = pos.y.toDouble() + dy
+            if (!lv.noCollision(p, p.getDimensions(p.pose).makeBoundingBox(x, y, z))) return null
+            if (hasFloor(p, x, y, z)) return net.minecraft.world.phys.Vec3(x, y, z)
+        }
+        return null
+    }
+
+    /**
+     * 서는 자리: 접안렌즈에서 바깥쪽(굴절 = 경통 뒤, 뉴턴식·돕 = 초점부 옆)으로 0.45블록.
+     * 2.1.0-dev7: 접안렌즈 자리는 ScopeMount 가 경통 그림과 같은 계산으로 (적도의는 경통이 극축 둘레로 돌아 자리가 달라짐).
+     * 설 데가 없으면 (몸이 걸림·2칸 아래까지 바닥 없음) null
+     */
+    private fun eyeSpot(p: net.minecraft.world.entity.player.Player, pos: net.minecraft.core.BlockPos, mm: Int, yaw: Float, pitch: Float): net.minecraft.world.phys.Vec3? {
+        val sp = ScopeMount.spec("scope_$mm") ?: return null
+        val e = ScopeMount.eye(sp, pos, yaw, pitch)
+        return floorSpot(p, pos, e[0] + e[3] * 0.45, e[2] + e[4] * 0.45)
+    }
+
+    /** 2.1.0-dev3: 망원경 축에서 보는 방향 반대쪽 1.15블록 (둥글게 돎). dev6: 바닥 2칸 아래까지 */
+    private fun orbitSpot(p: net.minecraft.world.entity.player.Player, pos: net.minecraft.core.BlockPos, yaw: Float): net.minecraft.world.phys.Vec3? {
+        val r = Math.toRadians(yaw.toDouble())
+        return floorSpot(p, pos, pos.x + 0.5 + kotlin.math.sin(r) * 1.15, pos.z + 0.5 - kotlin.math.cos(r) * 1.15)
+    }
+
+    /** 2.1.0: 서버가 끊음 (멀어짐·망원경 없어짐) */
+    fun mountExit(pos: net.minecraft.core.BlockPos) { if (active && mode == Mode.MOUNT && mountPos == pos) off() }
+
+    /** 2.1.0: 웅크리기로 나옴 — 지금 방향을 서버에 남김 */
+    private fun leaveMount() {
+        val p = Minecraft.getInstance().player
+        val pos = mountPos
+        if (p != null && pos != null && net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.canSend(kr.inf.cheonsang.Equipment.LEAVE))
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(kr.inf.cheonsang.Equipment.Leave(pos, p.yRot, p.xRot))
+        off()
+    }
+
     private fun toggle() {
+        if (active) { off(); Minecraft.getInstance().player?.sendOverlayMessage(Component.literal(L.t("cheonsang.telescopeview.3"))); return }
         active = !active
         // 1.1.4: 다시 들 때마다 ×1 부터
         // 1.7.0: 켤 때마다 기본 구경 (80mm)
@@ -208,9 +384,11 @@ object TelescopeView {
     @JvmStatic
     fun scroll(amount: Double): Boolean {
         if (!active || amount == 0.0) return false
-        if (Minecraft.getInstance().gui.screen() != null) return false  // 1.9.0-dev5: 화면이 열려 있으면 휠은 화면 몫 (발전과제·설정·수첩 목록)
+        if (Minecraft.getInstance().gui.screen() != null) return false  // 1.9.0-dev5: 화면이 열려 있으면 휠은 화면 몫 (발전과제·설정·수첩 목록). 2.1.0-dev11: 쌍안경보다 먼저 검사
+        // 2.1.0-dev3: 쌍안경은 휠로 ×1 ↔ ×10
+        if (mode == Mode.BINOC) { val to = if (amount > 0) BINOC_ZOOM else 1.0; if (fixedZoom != to) { fromZoom = zoom; switchStart = System.nanoTime(); fixedZoom = to }; return true }
         // 1.7.0: 구경 키(기본 Shift) + 휠 = 대물 구경, 휠만 = 접안 (배율)
-        if (apertureHeld()) {
+        if (mode == Mode.HAND && apertureHeld()) {  // 2.1.0: 구경은 디버그 망원경만 (설치 망원경·쌍안경은 고정)
             val before = zoom
             if (Optics.stepAperture(if (amount > 0) 1 else -1)) {
                 Visibility.bump()

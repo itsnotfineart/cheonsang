@@ -30,6 +30,13 @@ public abstract class AvatarRendererMixin {
     private static void cheonsang$telescopePose(Avatar avatar, ItemStack stack, InteractionHand hand, CallbackInfoReturnable<HumanoidModel.ArmPose> cir) {
         if (stack.is(Telescope.INSTANCE.getITEM()) && cheonsang$using(avatar))
             cir.setReturnValue(HumanoidModel.ArmPose.SPYGLASS);
+        // 2.1.0-dev5 쌍안경: 두 손으로 눈에 댐 (빈 다른 손도 같은 자세)
+        if (cheonsang$binoc(avatar) && cheonsang$using(avatar) && (stack.isEmpty() || stack.is(kr.inf.cheonsang.Equipment.INSTANCE.getBINOCULARS())))
+            cir.setReturnValue(HumanoidModel.ArmPose.SPYGLASS);
+    }
+
+    private static boolean cheonsang$binoc(Avatar avatar) {
+        return avatar.getMainHandItem().is(kr.inf.cheonsang.Equipment.INSTANCE.getBINOCULARS()) || avatar.getOffhandItem().is(kr.inf.cheonsang.Equipment.INSTANCE.getBINOCULARS());
     }
 
     /** 내 캐릭터는 내 확대 상태, 다른 사람은 서버가 알려 준 상태 */
@@ -40,13 +47,17 @@ public abstract class AvatarRendererMixin {
     /** 바닐라는 망원경을 "쓰는 중"일 때 heldOnHead 를 채우고 PlayerItemInHandLayer 가 눈에 그림 — 같은 값을 넣어 줌 */
     @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V", at = @At("TAIL"))
     private void cheonsang$telescopeOnEye(Avatar avatar, AvatarRenderState state, float partialTick, CallbackInfo ci) {
+        ((kr.inf.cheonsang.client.BinocState) state).cheonsang$setBinocOnEye(false);
         if (!cheonsang$using(avatar)) return;
-        InteractionHand hand = avatar.getMainHandItem().is(Telescope.INSTANCE.getITEM()) ? InteractionHand.MAIN_HAND
-            : avatar.getOffhandItem().is(Telescope.INSTANCE.getITEM()) ? InteractionHand.OFF_HAND : null;
+        net.minecraft.world.item.Item b = kr.inf.cheonsang.Equipment.INSTANCE.getBINOCULARS();
+        InteractionHand hand = avatar.getMainHandItem().is(Telescope.INSTANCE.getITEM()) || avatar.getMainHandItem().is(b) ? InteractionHand.MAIN_HAND
+            : avatar.getOffhandItem().is(Telescope.INSTANCE.getITEM()) || avatar.getOffhandItem().is(b) ? InteractionHand.OFF_HAND : null;
         if (hand == null) return;
         state.isUsingItem = true;
         state.useItemHand = hand;
         ItemModelResolver r = ((EntityRendererAccessor) (Object) this).cheonsang$itemModelResolver();
         r.updateForLiving(state.heldOnHead, avatar.getItemInHand(hand), ItemDisplayContext.HEAD, avatar);
+        // 2.1.0-dev10: 쌍안경은 가운데 (PlayerItemInHandLayerMixin)
+        ((kr.inf.cheonsang.client.BinocState) state).cheonsang$setBinocOnEye(avatar.getItemInHand(hand).is(b));
     }
 }
